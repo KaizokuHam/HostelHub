@@ -1,0 +1,33 @@
+{
+    "name": "hostel-management-system",
+    "version": "1.0.0",
+    "description": "Production-grade Hostel Management System built with React, Express, Prisma and MySQL.",
+    "private": true,
+    "author": "KaizokuHam",
+    "license": "MIT",
+    "keywords": [
+        "hostel-management",
+        "react",
+        "express",
+        "nodejs",
+        "mysql",
+        "prisma",
+        "vite",
+        "fullstack",
+        "dashboard"
+    ],
+    "scripts": {
+        "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend",
+        "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+        "dev:backend": "npm run dev --prefix backend",
+        "dev:frontend": "npm run dev --prefix frontend",
+        "build": "npm run build --prefix frontend",
+        "build:frontend": "npm run build --prefix frontend"
+    },
+    "devDependencies": {
+        "concurrently": "^10.0.3"
+    },
+    "engines": {
+        "node": ">=18"
+    }
+}

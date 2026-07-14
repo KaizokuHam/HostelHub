@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  fullName     String?
+  email        String?  @unique
+  role         String   @default("Manager") // Owner, Manager, Accountant, Receptionist
+  isActive     Boolean  @default(true)
+  lastLogin    DateTime?
+  failedAttempts Int      @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+}
+
+model Room {
+  id          Int      @id @default(autoincrement())
+  roomNumber  Int      @unique
+  roomName    String?
+  totalBeds   Int      @default(0)
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  beds        Bed[]
+  students    Student[]
+  timelineEvents TimelineEvent[]
+}
+
+model Bed {
+  id            Int      @id @default(autoincrement())
+  roomId        Int
+  bedLabel      String   // "A", "B", "C", etc.
+  bedId         String   @unique // "1-A", "2-B" (auto-generated from roomNumber-bedLabel)
+  monthlyCharge Float
+  occupied      Boolean  @default(false)
+  room          Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  student       Student?
+}
+
+model Student {
+  id                 Int       @id @default(autoincrement())
+  name               String
+  admissionNumber    String?   @unique
+  fatherName         String?
+  mobile             String?
+  emergencyContact   String?
+  college            String?
+  course             String?
+  year               String?
+  address            String?
+  joiningDate        DateTime?
+  leavingDate        DateTime?
+  monthlyFee         Float?
+  securityDeposit    Float?
+  description        String?
+  remarks            String?   @default("")
+  photoPath          String?
+  roomId             Int?
+  bedId              Int?      @unique
+  // Stored when student is soft-deleted so we keep history even after nulling FK
+  previousRoomNumber Int?
+  previousBedId      String?
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  room               Room?     @relation(fields: [roomId], references: [id])
+  bed                Bed?      @relation(fields: [bedId], references: [id])
+  documents          Document[]
+  monthlyFees        MonthlyFees[]
+  timelineEvents     TimelineEvent[]
+
+  @@index([name])
+  @@index([admissionNumber])
+}
+
+model Document {
+  id           Int      @id @default(autoincrement())
+  studentId    Int
+  originalName String
+  fileName     String
+  fileType     String
+  fileSize     Int
+  filePath     String
+  uploadDate   DateTime @default(now())
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model MonthlyFees {
+  id              Int      @id @default(autoincrement())
+  studentId       Int?
+  studentName     String   @default("")
+  month           String   // e.g., "January"
+  year            Int      // e.g., 2026
+  fees            Float    @default(0) // snapshot of room rent
+  electricityBill Float    @default(0)
+  extraBills      Float    @default(0)
+  totalAmount     Float    @default(0)
+  paymentReceived Float    @default(0)
+  dueAmount       Float    @default(0)
+  roomNumber      Int?
+  bedId           String?
+  studentSerialNumber Int?
+  roomName          String?
+  bedLabel          String?
+  joiningDate       DateTime?
+  leavingDate       DateTime?
+  roomRentSnapshot  Float    @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  student         Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  payments        PaymentTransaction[]
+
+  @@unique([studentId, month, year])
+  @@index([month, year])
+}
+
+model MonthLock {
+  id        Int      @id @default(autoincrement())
+  month     String
+  year      Int
+  locked    Boolean  @default(true)
+  lockedBy  String?
+  lockedAt  DateTime?
+  remarks   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([month, year])
+}
+
+model SystemInfo {
+  id              Int      @id @default(autoincrement())
+  appVersion      String   @default("1.0.0")
+  schemaVersion   String   @default("1.0.0")
+  databaseVersion String   @default("1.0.0")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PaymentTransaction {
+  id              Int      @id @default(autoincrement())
+  monthlyFeeId    Int
+  monthlyFee      MonthlyFees @relation(fields:[monthlyFeeId], references:[id], onDelete:Cascade)
+  amount          Float
+  paymentMode     String
+  receiptNumber   String   @unique
+  paymentDate     DateTime @default(now())
+  remarks         String?
+  createdBy       String?
+  createdAt       DateTime @default(now())
+}
+
+model Settings {
+  id              Int      @id @default(1)
+  hostelName      String   @default("My Hostel")
+  ownerName       String   @default("Admin")
+  address         String   @default("")
+  phone           String   @default("")
+  email           String   @default("")
+  logoUrl         String?
+  receiptPrefix   String   @default("REC")
+  currency        String   @default("INR")
+  financialYear   String   @default("2026-2027")
+  theme           String   @default("light")
+  accentColor     String?
+  sidebarColor    String?
+  backupPath      String?
+  uploadPath      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model License {
+  id              Int      @id @default(1)
+  licenseKey      String?
+  customerName    String?
+  hostelName      String?
+  activatedOn     DateTime?
+  expiry          DateTime?
+  status          String   @default("UNLICENSED")
+  version         String   @default("1.0.0")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AuditLog {
+  id              Int      @id @default(autoincrement())
+  action          String
+  adminName       String?
+  details         String?  @db.Text
+  affectedRecord  String?
+  oldValue        String?  @db.Text
+  newValue        String?  @db.Text
+  timestamp       DateTime @default(now())
+}
+
+model TimelineEvent {
+  id          Int      @id @default(autoincrement())
+  studentId   Int?
+  roomId      Int?
+  eventType   String
+  description String
+  timestamp   DateTime @default(now())
+
+  student     Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  room        Room?    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String   @default("INFO")
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
